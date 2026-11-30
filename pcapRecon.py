@@ -1,6 +1,10 @@
 # Andrew
 # pcapRecon_app.py
 # Merged: Recon.py, extractSessions.py, extractHTTP.py, extractGZIP.py
+"""Standalone command-line entry point for capture reconnaissance.
+
+This script mirrors the web analyzer while writing a text report to disk.
+"""
 
 import argparse
 import re
@@ -85,6 +89,7 @@ def split_messages(stream):
 # ==================================================
 class Capture:
     def __init__(self):
+        # Unique sets store addresses and ports; other collections retain counts or payloads.
         self.macs = {'src': set(), 'dst': set()}                  # layer 1 & 2
         self.ips = {'src': set(), 'dst': set()}                   # layer 3
         self.ports = {'TCP': {'src': set(), 'dst': set()},        # layer 4
@@ -95,6 +100,7 @@ class Capture:
 
 
 def analyze(path):
+    """Stream the capture and collect metadata from each packet layer."""
     cap = Capture()
     with PcapReader(path) as reader:
         for pkt in reader:
@@ -119,11 +125,13 @@ def analyze(path):
             # Sessions, TCP streams, HTTP
             if TCP in pkt and ip is not None:
                 tcp = pkt[TCP]
+                # Session direction and address pair form the report key.
                 key = f'TCP {ip.src}:{tcp.sport} > {ip.dst}:{tcp.dport}'
                 cap.sessions[key] += 1
 
                 payload = bytes(tcp.payload)
                 if payload:
+                    # Preserve TCP sequence numbers for later stream reassembly.
                     cap.streams[key].append((tcp.seq, payload))
 
                 if HTTP in pkt:
@@ -139,6 +147,7 @@ def analyze(path):
 # Reports
 # ==================================================
 def report_recon(cap):
+    """Print OSI layer 1-4 reconnaissance values."""
     print('Reconnaissance Report')
     print('---------------')
     # Layer 1 can't be read from a pcap (captures start at layer 2)
@@ -153,11 +162,13 @@ def report_recon(cap):
 
 
 def report_sessions(cap):
+    """Print each discovered TCP session key."""
     for key in cap.sessions:
         print(key)
 
 
 def report_http(cap):
+    """Print decoded HTTP request or response fields by session."""
     for key, entries in cap.http.items():
         pp(key)
         for entry in entries:
@@ -166,6 +177,7 @@ def report_http(cap):
 
 
 def report_gzip(cap):
+    """Reassemble each TCP stream and print any decompressed gzip HTTP body."""
     for key, segments in cap.streams.items():
         for headers, body in split_messages(reassemble(segments)):
             if not re.search(rb'content-encoding:\s*gzip', headers):
@@ -184,6 +196,7 @@ def section(title):
 
 
 def main():
+    """Parse CLI options, analyze the capture, and write its text report."""
     parser = argparse.ArgumentParser(description='Inspect a pcap/pcapng file with Scapy.')
     parser.add_argument('pcap', nargs='?', default=DEFAULT_PCAP, help='capture file')
     parser.add_argument('--http-ports', type=int, nargs='+', default=[],
@@ -191,6 +204,7 @@ def main():
     args = parser.parse_args()
 
     for port in args.http_ports:
+        # Bind additional ports in both directions so Scapy dissects HTTP there.
         bind_layers(TCP, HTTP, sport=port)
         bind_layers(TCP, HTTP, dport=port)
 
@@ -200,6 +214,7 @@ def main():
     out_path = Path(f'pcapRecon_{Path(args.pcap).stem}.txt')
 
     with open(out_path, 'w', encoding='utf-8') as f, redirect_stdout(f):
+        # Redirect only report printing; the final saved-message remains in the terminal.
         print(f'Scanned file: {args.pcap}')
         section('RECON')
         report_recon(cap)

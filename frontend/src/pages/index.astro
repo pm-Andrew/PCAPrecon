@@ -1,0 +1,189 @@
+---
+---
+<!-- This Astro page uses plain browser APIs and TypeScript in a single script. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>pcapRecon</title>
+  </head>
+  <body>
+    <main>
+      <h1>pcapRecon</h1>
+      <p>Analyze a .pcap or .pcapng file locally.</p>
+
+      <form id="upload-form">
+        <label for="capture">Capture file</label>
+        <input id="capture" name="file" type="file" accept=".pcap,.pcapng" required />
+
+        <label for="http-ports">HTTP ports (comma-separated)</label>
+        <input id="http-ports" name="http_ports" type="text" value="80,8080" />
+
+        <button id="analyze-button" type="submit">Analyze</button>
+      </form>
+
+      <p id="error" role="alert" hidden></p>
+      <section id="downloads" hidden>
+        <button id="download-text" type="button">Download text report</button>
+        <button id="download-json" type="button">Download JSON report</button>
+      </section>
+      <div id="results"></div>
+    </main>
+
+    <script>
+      // Reports use a JSON object, but some keys and values have dynamic shapes.
+      type Report = Record<string, unknown> & { scanned_file?: string };
+
+      const form = document.querySelector("#upload-form") as HTMLFormElement;
+      const fileInput = document.querySelector("#capture") as HTMLInputElement;
+      const portsInput = document.querySelector("#http-ports") as HTMLInputElement;
+      const analyzeButton = document.querySelector("#analyze-button") as HTMLButtonElement;
+      const errorElement = document.querySelector("#error") as HTMLParagraphElement;
+      const downloads = document.querySelector("#downloads") as HTMLElement;
+      const results = document.querySelector("#results") as HTMLDivElement;
+      let currentReport: Report | null = null;
+
+      // Keep API errors visible near the upload controls.
+      function showError(message: string) {
+        errorElement.textContent = message;
+        errorElement.hidden = false;
+      }
+
+      function clearError() {
+        errorElement.textContent = "";
+        errorElement.hidden = true;
+      }
+
+      function textValue(value: unknown): string {
+        // Convert nested JSON values to text without injecting HTML.
+        if (value === null || value === undefined) return "";
+        if (typeof value === "string") return value;
+        if (typeof value === "number") return String(value);
+        if (typeof value === "boolean") return String(value);
+        if (Array.isArray(value)) return value.map(textValue).join("\n");
+        if (typeof value === "object") {
+          return Object.entries(value)
+            .map(([key, item]) => `${key}: ${textValue(item)}`)
+            .join("\n");
+        }
+        return "";
+      }
+
+      function renderReport(report: Report) {
+        // Replace old result nodes so a second analysis starts with a clean view.
+        results.replaceChildren();
+        const layerNames = [
+          "L1 Physical",
+          "L2 Data Link",
+          "L3 Network",
+          "L4 Transport",
+          "L5 Session",
+          "L6 Presentation",
+          "L7 Application",
+        ];
+
+        for (const name of layerNames) {
+          const section = document.createElement("section");
+          const heading = document.createElement("h2");
+          heading.textContent = name;
+          const pre = document.createElement("pre");
+          pre.textContent = textValue(report[name]);
+          section.append(heading, pre);
+          results.append(section);
+        }
+      }
+
+      function download(filename: string, content: string, type: string) {
+        // Create an ephemeral browser download, then release the object URL.
+        const blob = new Blob([content], { type });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function reportStem(filename: string): string {
+        // Strip the capture extension and provide a stable report filename.
+        const name = filename.replace(/\.pcapng?$/i, "");
+        return `pcapRecon_${name || "report"}`;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearError();
+        // Validate locally for immediate feedback before sending a large file.
+        const file = fileInput.files?.[0];
+        if (!file) {
+          showError("Choose a capture file.");
+          return;
+        }
+        if (!/\.(pcap|pcapng)$/i.test(file.name)) {
+          showError("Only .pcap and .pcapng files are accepted.");
+          return;
+        }
+        if (file.size > 100 * 1024 * 1024) {
+          showError("The capture exceeds the 100 MB upload limit.");
+          return;
+        }
+
+        const data = new FormData();
+        // The upload and optional HTTP port list are sent as multipart form data.
+        data.append("file", file);
+        data.append("http_ports", portsInput.value);
+        analyzeButton.disabled = true;
+        analyzeButton.textContent = "Analyzing...";
+
+        try {
+          // Fetch handles the same /analyze route in development and production.
+          const response = await fetch("/analyze", { method: "POST", body: data });
+          const body = await response.json();
+          if (!response.ok) {
+            throw new Error(typeof body.detail === "string" ? body.detail : "Analysis failed");
+          }
+          currentReport = body as Report;
+          renderReport(currentReport);
+          downloads.hidden = false;
+        } catch (error) {
+          currentReport = null;
+          results.replaceChildren();
+          downloads.hidden = true;
+          showError(error instanceof Error ? error.message : "Failed to analyze capture.");
+        } finally {
+          // Restore the submit control even after success or failure.
+          analyzeButton.disabled = false;
+          analyzeButton.textContent = "Analyze";
+        }
+      });
+
+      document.querySelector("#download-json")?.addEventListener("click", () => {
+        if (!currentReport) return;
+        // Serialize the current API response as a formatted JSON download.
+        const filename = currentReport.scanned_file || "report";
+        download(`${reportStem(filename)}.json`, JSON.stringify(currentReport, null, 2), "application/json");
+      });
+
+      document.querySelector("#download-text")?.addEventListener("click", () => {
+        if (!currentReport) return;
+        // Mirror the server's OSI-layer text layout in the browser download.
+        const lines = [`Scanned file: ${currentReport.scanned_file || "report"}`];
+        for (const name of [
+          "L1 Physical", "L2 Data Link", "L3 Network", "L4 Transport",
+          "L5 Session", "L6 Presentation", "L7 Application",
+        ]) {
+          lines.push("");
+          lines.push("=".repeat(60));
+          lines.push(name);
+          lines.push("=".repeat(60));
+          lines.push(textValue(currentReport[name]));
+        }
+        const filename = currentReport.scanned_file || "report";
+        download(`${reportStem(filename)}.txt`, lines.join("\n") + "\n", "text/plain");
+      });
+    </script>
+  </body>
+</html>

@@ -31,13 +31,13 @@ python3 -m pip install scapy
 Pass the capture file path as an argument:
 
 ```bash
-python3 pcapRecon_Ex.py path/to/capture.pcapng
+python3 pcapRecon.py path/to/capture.pcapng
 ```
 
 To dissect HTTP on ports other than 80 and 8080:
 
 ```bash
-python3 pcapRecon_Ex.py path/to/capture.pcapng --http-ports 8000 8443
+python3 pcapRecon.py path/to/capture.pcapng --http-ports 8000 8443
 ```
 
 ### Output
@@ -48,9 +48,9 @@ The report is saved in the current folder, named after the scanned file:
 capture.pcapng  ->  pcapRecon_capture.txt
 ```
 
-## Web App (In Development)
+## Web App
 
-The script is being wrapped in a local web app. Start one command, a browser page opens at `localhost`, upload a capture, and read the report by layer.
+The local web app starts a browser page at `localhost`, where one capture can be uploaded and read by OSI layer.
 
 - Upload one `.pcap` or `.pcapng` file per run
 - Each OSI layer shows as its own section
@@ -63,7 +63,21 @@ The script is being wrapped in a local web app. Start one command, a browser pag
 - **Frontend:** Astro (static) with plain TypeScript
 - **Serving:** FastAPI serves the built frontend as one process
 
-### Planned Layout
+### Run the Web App
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+cd frontend
+npm install
+cd ..
+python3 run.py
+```
+
+The launcher builds the Astro frontend if needed, starts Uvicorn on port 8000, and opens the app in the browser.
+
+### Layout
 
 ```
 backend/        FastAPI app and Scapy analysis
