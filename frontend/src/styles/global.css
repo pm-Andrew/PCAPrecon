@@ -1,0 +1,37 @@
+:root {
+  --brand-primary: #c9472d;
+  --brand-coral: #ff8068;
+  --brand-accent: #37d6d0;
+  --brand-wordmark-cyan: #19beb9;
+  --color-text: #202124;
+  --color-page: #fffdf9;
+  --color-dark: #171b20;
+  --color-warm-canvas: #f4f0ea;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+}
+
+#upload-form {
+  border: 1px solid var(--brand-primary);
+  padding: 20px;
+  width: 100vh;
+}
+
+button {
+  background: var(--brand-primary);
+  color: var(--color-page);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--brand-accent);
+}
+p {
+  border-bottom: 1px solid var(--brand-primary);
+  padding: 5px 15px;
+  width: 35vh;
+  background: var(--color-warm-canvas);
+}

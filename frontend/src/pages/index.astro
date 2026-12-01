@@ -1,4 +1,5 @@
 ---
+import "../styles/global.css";
 ---
 
 <!-- This Astro page uses plain browser APIs and TypeScript in a single script. -->
@@ -7,16 +8,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
+    <link rel="icon" type="image/svg+xml" href="/packetpeel-favicon.svg" />
     <title>PacketPeel</title>
   </head>
   <body>
     <main>
-      <h1 style="color: #a13a28; font-family: Arial, sans-serif;">
-        PacketPeel
+      <h1>
+        <img
+          src="/packetpeel-wordmark.svg"
+          alt="PacketPeel"
+          style="width: 260px; max-width: 100%; height: auto;"
+        />
       </h1>
       <p>Analyze a .pcap or .pcapng file locally.</p>
 
-      <form id="upload-form" style="border: 1px solid #a13a28; padding: 20px;">
+      <form id="upload-form">
         <label for="capture">Capture file</label>
         <input
           id="capture"

@@ -5,3 +5,5 @@ node_modules/
 frontend/.astro/
 frontend/dist/
 *.pyc
+frontend/src/styles/global.css
+.DS_Store
