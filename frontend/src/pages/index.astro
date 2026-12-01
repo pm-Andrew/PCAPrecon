@@ -10,17 +10,31 @@ import "../styles/global.css";
     <meta name="viewport" content="width=device-width" />
     <link rel="icon" type="image/svg+xml" href="/packetpeel-favicon.svg" />
     <title>PacketPeel</title>
+    <script is:inline>
+      try {
+        if (localStorage.getItem("packetpeel-theme") === "light") {
+          document.documentElement.dataset.theme = "light";
+        }
+      } catch (error) {
+        console.error("Unable to load the saved theme preference.", error);
+      }
+    </script>
   </head>
   <body>
     <main>
-      <h1>
-        <img
-          src="/packetpeel-wordmark.svg"
-          alt="PacketPeel"
-          style="width: 260px; max-width: 100%; height: auto;"
-        />
-      </h1>
-      <p>Analyze a .pcap or .pcapng file locally.</p>
+      <header>
+        <button id="theme-toggle" type="button" aria-pressed="true">
+          Dark mode
+        </button>
+        <h1 class="wordmark">
+          <img
+            src="/packetpeel-wordmark.svg"
+            alt="PacketPeel"
+            style="width: 520px; max-width: 100%; height: auto;"
+          />
+        </h1>
+        <p>Analyzing packets file locally.</p>
+      </header>
 
       <form id="upload-form">
         <label for="capture">Capture file</label>
@@ -31,14 +45,39 @@ import "../styles/global.css";
           accept=".pcap,.pcapng"
           required
         />
-
         <label for="http-ports">HTTP ports (comma-separated)</label>
         <input id="http-ports" name="http_ports" type="text" value="80,8080" />
-
         <button id="analyze-button" type="submit">
           Analyze
         </button>
       </form>
+
+      <section id="how-to-use" aria-labelledby="how-to-use-title">
+        <h2 id="how-to-use-title">How to use PacketPeel</h2>
+        <ol>
+          <li>
+            <h3>Choose a capture</h3>
+            <p>
+              Select a .pcap or .pcapng file from your computer. Your capture is
+              analyzed locally.
+            </p>
+          </li>
+          <li>
+            <h3>Set ports and analyze</h3>
+            <p>
+              Keep the default HTTP ports or enter a comma-separated list, then
+              select Analyze.
+            </p>
+          </li>
+          <li>
+            <h3>Review your report</h3>
+            <p>
+              Explore results by OSI layer, or download the report as text or
+              JSON.
+            </p>
+          </li>
+        </ol>
+      </section>
 
       <p id="error" role="alert" hidden></p>
       <section id="downloads" hidden>
@@ -69,7 +108,34 @@ import "../styles/global.css";
       ) as HTMLParagraphElement;
       const downloads = document.querySelector("#downloads") as HTMLElement;
       const results = document.querySelector("#results") as HTMLDivElement;
+      const themeToggle = document.querySelector(
+        "#theme-toggle",
+      ) as HTMLButtonElement;
       let currentReport: Report | null = null;
+
+      function updateThemeToggle() {
+        const isDark = document.documentElement.dataset.theme !== "light";
+        themeToggle.textContent = isDark ? "Dark mode" : "Light mode";
+        themeToggle.setAttribute("aria-pressed", String(isDark));
+      }
+
+      updateThemeToggle();
+
+      themeToggle.addEventListener("click", () => {
+        const theme =
+          document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        updateThemeToggle();
+
+        try {
+          localStorage.setItem("packetpeel-theme", theme);
+        } catch (error) {
+          console.error("Unable to save the theme preference.", error);
+          showError(
+            "Theme changed for this visit, but the preference could not be saved.",
+          );
+        }
+      });
 
       // Keep API errors visible near the upload controls.
       function showError(message: string) {

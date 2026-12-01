@@ -70,6 +70,21 @@ Layers 1, 5, and 6 contents are defaults. Layer 1 data is limited to what a capt
 - Insert all capture-derived content with `textContent`, never `innerHTML`
 - Show an error message for rejected files, oversized files, and failed analysis
 
+## Theme
+
+- Support both dark and light appearances; use dark by default when no preference is saved.
+- Add a simple, keyboard-accessible control to switch themes.
+- Persist the selected theme in `localStorage` and apply it before the page first paints to avoid a flash of the wrong theme.
+- Use the existing palette in `frontend/src/styles/global.css`; add semantic CSS variables as needed so page surfaces, text, controls, and results respond consistently.
+- Preserve the current layout and functionality. Do not add a theme library or additional theme modes.
+
+### Theme Verification
+
+- Confirm a fresh visit starts in dark mode.
+- Confirm the control switches between dark and light modes and the choice survives a refresh.
+- Confirm existing focus-visible styles remain clear in both themes.
+- Run `npm run build` in `frontend/`.
+
 ## Dev Setup
 
 - `astro dev` on port 4321 with a proxy to Uvicorn on port 8000, so frontend code uses the same URLs in dev and production

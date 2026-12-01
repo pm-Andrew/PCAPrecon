@@ -7,31 +7,202 @@
   --color-page: #fffdf9;
   --color-dark: #171b20;
   --color-warm-canvas: #f4f0ea;
+
+  color-scheme: dark;
+  --theme-page: var(--color-dark);
+  --theme-surface: var(--color-text);
+  --theme-text: var(--color-page);
+  --theme-border: var(--brand-coral);
+  --theme-focus: var(--brand-accent);
+  --theme-input: var(--color-dark);
+  --theme-logo-background: var(--color-page);
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+  --theme-page: var(--color-page);
+  --theme-surface: var(--color-warm-canvas);
+  --theme-text: var(--color-text);
+  --theme-border: var(--brand-primary);
+  --theme-focus: var(--brand-primary);
+  --theme-input: var(--color-page);
+  --theme-logo-background: transparent;
+}
+main {
+  margin: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 body {
-  background: var(--color-page);
-  color: var(--color-text);
+  background: var(--theme-page);
+  color: var(--theme-text);
+  font-family: "Helvetica Neue", Arial, sans-serif;
+}
+header {
+  margin-bottom: 20px;
+  padding: 20px 20px;
+  color: var(--theme-text);
+  border: 4px solid var(--theme-border);
+  border-radius: 16px;
+  width: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+header p {
+  font-size: larger;
+  background: none !important;
+  margin: 0;
+  padding: 0 !important;
+}
+header button {
+  border-radius: 8px;
+  padding: 15px;
+  display: flex;
+  justify-self: end;
+  font-size: medium;
+  font-weight: 600;
+  margin-left: auto;
+}
+.wordmark {
+  width: fit-content;
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--theme-logo-background);
 }
 
 #upload-form {
-  border: 1px solid var(--brand-primary);
+  border: 2px solid var(--theme-border);
+  border-radius: 16px;
+  background: var(--theme-surface);
+  color: var(--theme-text);
   padding: 20px;
   width: 100vh;
+  margin: 0 auto;
+}
+
+form label {
+  margin: auto;
+  padding: 0 15px;
+  font-weight: 600;
+  font-size: large;
+}
+form input {
+  margin: auto;
+  font-weight: 600;
+  font-size: large;
+}
+form button {
+  margin: 0 8px;
+  padding: 5px;
+  font-weight: 600;
+  font-size: large;
+  border-radius: 6px;
+}
+
+input {
+  background: var(--theme-input);
+  border: 1px solid var(--theme-border);
+  color: var(--theme-text);
 }
 
 button {
   background: var(--brand-primary);
   color: var(--color-page);
+  margin: 12px 8px;
+  padding: 5px;
+  font-weight: 600;
+  font-size: large;
+  border-radius: 6px;
+}
+
+button:hover {
+  background: var(--brand-wordmark-cyan) !important;
+  transform: translateY(-2px);
+  color: var(--color-dark);
+}
+button:active {
+  transform: translateY(0);
+}
+#theme-toggle {
+  border: 3px solid var(--theme-border);
+  color: var(--color-page);
+}
+#theme-toggle:hover {
+  border: 3px solid var(--theme-focus);
+  color: var(--color-dark);
 }
 
 button:focus-visible,
 input:focus-visible {
-  outline: 3px solid var(--brand-accent);
+  outline: 3px solid var(--theme-focus);
 }
+
 p {
-  border-bottom: 1px solid var(--brand-primary);
-  padding: 5px 15px;
+  padding: 10px 15px;
   width: 35vh;
-  background: var(--color-warm-canvas);
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  font-size: large;
+}
+
+#results section {
+  background: var(--theme-surface);
+  border: 1px solid var(--theme-border);
+  color: var(--theme-text);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#results h2 {
+  margin: 0;
+  padding: 0;
+  width: fit-content;
+  border-bottom: 1px solid var(--theme-border);
+}
+
+#results pre {
+  color: inherit;
+  padding: 14px;
+  font-size: x-large;
+}
+
+#how-to-use {
+  margin-block: 24px;
+}
+
+#how-to-use ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0;
+  list-style-position: inside;
+}
+
+#how-to-use li {
+  padding: 16px;
+  border: 1px solid var(--theme-border);
+  background: var(--theme-surface);
+  color: var(--theme-text);
+}
+
+#how-to-use li h3 {
+  display: inline;
+}
+
+#how-to-use li p {
+  width: auto;
+  border: 0;
+  padding: 8px 0 0;
+  background: transparent;
+  color: inherit;
+}
+
+@media (max-width: 700px) {
+  #how-to-use ol {
+    grid-template-columns: 1fr;
+  }
 }
