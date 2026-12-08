@@ -13,6 +13,8 @@ from typing import Iterable
 from scapy.all import Ether, IP, IPv6, TCP, UDP, PcapReader, conf
 from scapy.layers.http import HTTP, HTTPRequest, HTTPResponse
 
+from backend.arp import ARPAnalyzer
+
 
 def decode_fields(value):
     """Recursively convert Scapy byte fields into JSON-friendly text."""
@@ -97,6 +99,7 @@ class Capture:
         self.streams = defaultdict(list)
         self.http = defaultdict(list)
         self.tls = defaultdict(set)
+        self.arp = ARPAnalyzer()
 
 
 def _interface_dict(interface):
@@ -121,7 +124,7 @@ def _tls_payload(tcp_payload):
     return content_types.get(tcp_payload[0], "Unknown")
 
 
-def analyze(path):
+def analyze(path, include_security=True):
     """Stream a capture once and collect physical through application data."""
     cap = Capture()
     with PcapReader(str(path)) as reader:
@@ -134,7 +137,9 @@ def analyze(path):
         if interfaces:
             cap.pcapng_interfaces = [_interface_dict(item) for item in interfaces]
 
-        for pkt in reader:
+        for frame_number, pkt in enumerate(reader, start=1):
+            if include_security:
+                cap.arp.process(frame_number, pkt)
             # L2: Ethernet source and destination MAC addresses.
             if Ether in pkt:
                 cap.macs["src"].add(pkt[Ether].src)
@@ -178,6 +183,15 @@ def analyze(path):
     return cap
 
 
+def analyze_arp(path):
+    """Run only the ARP security scan in its own streaming capture pass."""
+    arp = ARPAnalyzer()
+    with PcapReader(str(path)) as reader:
+        for frame_number, packet in enumerate(reader, start=1):
+            arp.process(frame_number, packet)
+    return arp.report()
+
+
 def link_type_name(link_type):
     """Combine Scapy's numeric link type with its human-readable layer name."""
     names = getattr(conf.l2types, "num2layer", {})
@@ -187,7 +201,7 @@ def link_type_name(link_type):
     return str(link_type)
 
 
-def build_report(path, cap):
+def build_report(path, cap, include_security=True):
     """Convert collected capture data into the JSON shape used by both UIs."""
     gzip_results = []
     # Reassemble each TCP session before looking for gzip-encoded HTTP bodies.
@@ -262,7 +276,7 @@ def build_report(path, cap):
         ] if cap.http else ["N/A"]
     }
 
-    return {
+    report = {
         "scanned_file": Path(path).name,
         "L1 Physical": physical,
         "L2 Data Link": data_link,
@@ -272,3 +286,10 @@ def build_report(path, cap):
         "L6 Presentation": presentation,
         "L7 Application": application,
     }
+    if include_security:
+        report["Security"] = {
+            "Layer 2: Data Link": {
+                "ARP Poisoning": cap.arp.report(),
+            }
+        }
+    return report

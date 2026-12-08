@@ -9,7 +9,7 @@ from scapy.layers.http import HTTP
 from scapy.layers.inet import TCP
 from scapy.packet import bind_layers
 
-from backend.analyzer import analyze, build_report
+from backend.analyzer import analyze, analyze_arp, build_report
 
 
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024
@@ -34,22 +34,49 @@ async def analyze_upload(
     file: UploadFile = File(...),
     http_ports: str = Form(""),
 ):
-    """Validate an upload, analyze it in a temp file, and return a report."""
+    """Analyze the capture and return the OSI report with Security findings."""
+    return await _analyze_upload(file, http_ports)
+
+
+@app.post("/osi/analyze")
+async def analyze_osi_upload(
+    file: UploadFile = File(...),
+    http_ports: str = Form(""),
+):
+    """Run only the existing OSI analysis."""
+    return await _analyze_upload(file, http_ports, include_security=False)
+
+
+@app.post("/security/analyze")
+async def analyze_security_upload(file: UploadFile = File(...)):
+    """Run the security scans independently and return only Security findings."""
+    return await _analyze_upload(file, security_only=True)
+
+
+async def _analyze_upload(
+    file: UploadFile,
+    http_ports: str = "",
+    security_only: bool = False,
+    include_security: bool = True,
+):
+    """Validate and analyze one upload, deleting its temporary file on all paths."""
     # Restrict extensions before Scapy sees untrusted input.
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
         raise HTTPException(status_code=415, detail="Only .pcap and .pcapng files are accepted")
 
-    ports = list(DEFAULT_HTTP_PORTS)
-    if http_ports.strip():
-        # The form supplies comma-separated ports; preserve only unique values.
-        try:
-            ports = [int(value.strip()) for value in http_ports.split(",") if value.strip()]
-        except ValueError:
-            raise HTTPException(status_code=422, detail="HTTP ports must be a comma-separated list of integers")
-        ports = list(dict.fromkeys(ports))
+    if not security_only:
+        ports = list(DEFAULT_HTTP_PORTS)
+        if http_ports.strip():
+            # The form supplies comma-separated ports; preserve only unique values.
+            try:
+                ports = [int(value.strip()) for value in http_ports.split(",") if value.strip()]
+            except ValueError:
+                raise HTTPException(status_code=422, detail="HTTP ports must be a comma-separated list of integers")
+            ports = list(dict.fromkeys(ports))
 
-    configure_http_ports(ports)
+        configure_http_ports(ports)
+
     temp_path = None
     try:
         # Stream the upload to disk and enforce the size limit while copying.
@@ -63,8 +90,21 @@ async def analyze_upload(
                     raise HTTPException(status_code=413, detail="Upload exceeds the 100 MB limit")
                 temp.write(chunk)
 
-        capture = analyze(temp_path)
-        return build_report(file.filename or temp_path.name, capture)
+        if security_only:
+            return {
+                "scanned_file": file.filename or temp_path.name,
+                "Security": {
+                    "Layer 2: Data Link": {
+                        "ARP Poisoning": analyze_arp(temp_path),
+                    }
+                },
+            }
+        capture = analyze(temp_path, include_security=include_security)
+        return build_report(
+            file.filename or temp_path.name,
+            capture,
+            include_security=include_security,
+        )
     except HTTPException:
         raise
     except Exception as exc:

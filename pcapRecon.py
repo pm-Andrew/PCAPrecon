@@ -18,6 +18,9 @@ from pprint import pp
 from scapy.all import Ether, IP, IPv6, TCP, UDP, PcapReader, bind_layers, conf
 from scapy.layers.http import HTTP, HTTPRequest, HTTPResponse
 
+from backend.arp import ARPAnalyzer
+from backend.report import format_value
+
 DEFAULT_PCAP = 'http.pcapng'
 
 
@@ -97,13 +100,15 @@ class Capture:
         self.sessions = defaultdict(int)                          # key -> packet count
         self.streams = defaultdict(list)                          # key -> [(seq, payload)]
         self.http = defaultdict(list)                             # key -> [decoded HTTP info]
+        self.arp = ARPAnalyzer()
 
 
 def analyze(path):
     """Stream the capture and collect metadata from each packet layer."""
     cap = Capture()
     with PcapReader(path) as reader:
-        for pkt in reader:
+        for frame_number, pkt in enumerate(reader, start=1):
+            cap.arp.process(frame_number, pkt)
             # Layer 1 & 2 : Physical & Data Link
             if Ether in pkt:
                 cap.macs['src'].add(pkt[Ether].src)
@@ -224,6 +229,12 @@ def main():
         report_http(cap)
         section('GZIP')
         report_gzip(cap)
+        section('SECURITY')
+        print(format_value({
+            'Layer 2: Data Link': {
+                'ARP Poisoning': cap.arp.report(),
+            }
+        }))
 
     print(f'Saved to {out_path}')
 

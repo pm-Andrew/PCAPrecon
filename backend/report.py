@@ -32,4 +32,6 @@ def build_text_report(report):
     for title in layer_titles:
         lines.append(section(title))
         lines.append(format_value(report[title]))
+    lines.append(section("Security"))
+    lines.append(format_value(report.get("Security", ["N/A"])))
     return "\n".join(lines) + "\n"

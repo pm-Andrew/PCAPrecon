@@ -35,83 +35,167 @@ import "../styles/global.css";
         </h1>
         <p>Analyzing packets file locally.</p>
       </header>
-
-      <form id="upload-form">
-        <label for="capture">Capture file</label>
-        <input
-          id="capture"
-          name="file"
-          type="file"
-          accept=".pcap,.pcapng"
-          required
-        />
-        <label for="http-ports">HTTP ports (comma-separated)</label>
-        <input id="http-ports" name="http_ports" type="text" value="80,8080" />
-        <button id="analyze-button" type="submit">
-          Analyze
-        </button>
-      </form>
+      <p id="error" role="alert" hidden></p>
 
       <section id="how-to-use" aria-labelledby="how-to-use-title">
         <h2 id="how-to-use-title">How to use PacketPeel</h2>
         <ol>
           <li>
-            <h3>Choose a capture</h3>
+            <h3>Choose a report</h3>
             <p>
-              Select a .pcap or .pcapng file from your computer. Your capture is
-              analyzed locally.
+              Select the OSI Report or Security tab first. Each has its own
+              capture picker and analysis action.
             </p>
           </li>
           <li>
             <h3>Set ports and analyze</h3>
             <p>
-              Keep the default HTTP ports or enter a comma-separated list, then
-              select Analyze.
+              In OSI Report, keep the default HTTP ports or enter a
+              comma-separated list. In Security, run the ARP scan separately.
             </p>
           </li>
           <li>
             <h3>Review your report</h3>
             <p>
-              Explore results by OSI layer, or download the report as text or
-              JSON.
+              Each tab shows only its own results and provides separate text
+              and JSON downloads.
             </p>
           </li>
         </ol>
       </section>
 
-      <p id="error" role="alert" hidden></p>
-      <section id="downloads" hidden>
-        <button id="download-text" type="button">
-          Download text report
-        </button>
-        <button id="download-json" type="button">
-          Download JSON report
-        </button>
-      </section>
-      <div id="results"></div>
+      <div id="results">
+        <div class="report-tabs" role="tablist" aria-label="Report type">
+          <button
+            id="osi-tab"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="osi-panel"
+            tabindex="0"
+          >
+            OSI Report
+          </button>
+          <button
+            id="security-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="security-panel"
+            tabindex="-1"
+          >
+            Security
+          </button>
+        </div>
+        <section
+          id="osi-panel"
+          role="tabpanel"
+          aria-labelledby="osi-tab"
+          tabindex="0"
+        >
+          <form id="osi-upload-form">
+            <label for="osi-capture">Capture file</label>
+            <input
+              id="osi-capture"
+              name="file"
+              type="file"
+              accept=".pcap,.pcapng"
+              required
+            />
+            <label for="http-ports">HTTP ports (comma-separated)</label>
+            <input id="http-ports" name="http_ports" type="text" value="80,8080" />
+            <button id="osi-analyze-button" type="submit">Analyze OSI report</button>
+          </form>
+          <p id="osi-error" role="alert" hidden></p>
+          <section id="osi-downloads" class="report-downloads" hidden>
+            <button id="osi-download-text" type="button">
+              Download OSI text report
+            </button>
+            <button id="osi-download-json" type="button">
+              Download OSI JSON report
+            </button>
+          </section>
+          <div id="osi-results"></div>
+        </section>
+        <section
+          id="security-panel"
+          role="tabpanel"
+          aria-labelledby="security-tab"
+          tabindex="0"
+          hidden
+        >
+          <form id="security-upload-form">
+            <label for="security-capture">Capture file</label>
+            <input
+              id="security-capture"
+              name="file"
+              type="file"
+              accept=".pcap,.pcapng"
+              required
+            />
+            <button id="security-analyze-button" type="submit">
+              Run security scans
+            </button>
+          </form>
+          <p id="security-error" role="alert" hidden></p>
+          <section id="security-downloads" class="report-downloads" hidden>
+            <button id="security-download-text" type="button">
+              Download Security text report
+            </button>
+            <button id="security-download-json" type="button">
+              Download Security JSON report
+            </button>
+          </section>
+          <div id="security-results"></div>
+        </section>
+      </div>
     </main>
 
     <script>
-      // Reports use a JSON object, but some keys and values have dynamic shapes.
       type Report = Record<string, unknown> & { scanned_file?: string };
 
-      const form = document.querySelector("#upload-form") as HTMLFormElement;
-      const fileInput = document.querySelector("#capture") as HTMLInputElement;
-      const portsInput = document.querySelector(
-        "#http-ports",
-      ) as HTMLInputElement;
-      const analyzeButton = document.querySelector(
-        "#analyze-button",
-      ) as HTMLButtonElement;
-      const errorElement = document.querySelector(
-        "#error",
-      ) as HTMLParagraphElement;
-      const downloads = document.querySelector("#downloads") as HTMLElement;
-      const results = document.querySelector("#results") as HTMLDivElement;
+      const layerNames = [
+        "L1 Physical",
+        "L2 Data Link",
+        "L3 Network",
+        "L4 Transport",
+        "L5 Session",
+        "L6 Presentation",
+        "L7 Application",
+      ];
+      const securityLayerNames = [
+        "Layer 1: Physical",
+        "Layer 2: Data Link",
+        "Layer 3: Network",
+        "Layer 4: Transport",
+        "Layer 5: Session",
+        "Layer 6: Presentation",
+        "Layer 7: Application",
+      ];
+
+      const tabs = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+      );
       const themeToggle = document.querySelector(
         "#theme-toggle",
       ) as HTMLButtonElement;
-      let currentReport: Report | null = null;
+      const themeError = document.querySelector("#error") as HTMLParagraphElement;
+      const osiForm = document.querySelector(
+        "#osi-upload-form",
+      ) as HTMLFormElement;
+      const securityForm = document.querySelector(
+        "#security-upload-form",
+      ) as HTMLFormElement;
+      const osiResults = document.querySelector("#osi-results") as HTMLDivElement;
+      const securityResults = document.querySelector(
+        "#security-results",
+      ) as HTMLDivElement;
+      const osiDownloads = document.querySelector("#osi-downloads") as HTMLElement;
+      const securityDownloads = document.querySelector(
+        "#security-downloads",
+      ) as HTMLElement;
+      let osiReport: Report | null = null;
+      let securityReport: Report | null = null;
 
       function updateThemeToggle() {
         const isDark = document.documentElement.dataset.theme !== "light";
@@ -131,25 +215,13 @@ import "../styles/global.css";
           localStorage.setItem("packetpeel-theme", theme);
         } catch (error) {
           console.error("Unable to save the theme preference.", error);
-          showError(
-            "Theme changed for this visit, but the preference could not be saved.",
-          );
+          themeError.textContent =
+            "Theme changed for this visit, but the preference could not be saved.";
+          themeError.hidden = false;
         }
       });
 
-      // Keep API errors visible near the upload controls.
-      function showError(message: string) {
-        errorElement.textContent = message;
-        errorElement.hidden = false;
-      }
-
-      function clearError() {
-        errorElement.textContent = "";
-        errorElement.hidden = true;
-      }
-
       function textValue(value: unknown): string {
-        // Convert nested JSON values to text without injecting HTML.
         if (value === null || value === undefined) return "";
         if (typeof value === "string") return value;
         if (typeof value === "number") return String(value);
@@ -163,32 +235,360 @@ import "../styles/global.css";
         return "";
       }
 
-      function renderReport(report: Report) {
-        // Replace old result nodes so a second analysis starts with a clean view.
-        results.replaceChildren();
-        const layerNames = [
-          "L1 Physical",
-          "L2 Data Link",
-          "L3 Network",
-          "L4 Transport",
-          "L5 Session",
-          "L6 Presentation",
-          "L7 Application",
-        ];
+      function recordValue(value: unknown): Record<string, unknown> | null {
+        if (typeof value !== "object" || value === null || Array.isArray(value)) {
+          return null;
+        }
+        return value as Record<string, unknown>;
+      }
 
-        for (const name of layerNames) {
+      function selectTab(selectedTab: HTMLButtonElement) {
+        for (const tab of tabs) {
+          const selected = tab === selectedTab;
+          tab.setAttribute("aria-selected", String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+          const panel = document.getElementById(
+            tab.getAttribute("aria-controls") || "",
+          );
+          if (panel) panel.hidden = !selected;
+        }
+      }
+
+      for (const tab of tabs) {
+        tab.addEventListener("click", () => selectTab(tab));
+      }
+
+      document
+        .querySelector('[role="tablist"]')
+        ?.addEventListener("keydown", (event) => {
+          if (!(event instanceof KeyboardEvent)) return;
+          const currentIndex = tabs.findIndex((tab) => tab === document.activeElement);
+          let nextIndex: number | null = null;
+          if (event.key === "ArrowRight") {
+            nextIndex = (currentIndex + 1) % tabs.length;
+          } else if (event.key === "ArrowLeft") {
+            nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+          } else if (event.key === "Home") {
+            nextIndex = 0;
+          } else if (event.key === "End") {
+            nextIndex = tabs.length - 1;
+          }
+          if (nextIndex !== null) {
+            event.preventDefault();
+            tabs[nextIndex].focus();
+            selectTab(tabs[nextIndex]);
+          }
+        });
+
+      function appendLayerSections(
+        container: HTMLDivElement,
+        report: Report,
+        layerNamesToRender: string[],
+      ) {
+        container.replaceChildren();
+        for (const name of layerNamesToRender) {
           const section = document.createElement("section");
           const heading = document.createElement("h2");
           heading.textContent = name;
           const pre = document.createElement("pre");
           pre.textContent = textValue(report[name]);
           section.append(heading, pre);
-          results.append(section);
+          container.append(section);
+        }
+      }
+
+      function renderOsiReport(report: Report) {
+        appendLayerSections(osiResults, report, layerNames);
+        osiReport = report;
+      }
+
+      function recordList(value: unknown): Record<string, unknown>[] {
+        if (!Array.isArray(value)) return [];
+        return value
+          .map(recordValue)
+          .filter((item): item is Record<string, unknown> => item !== null);
+      }
+
+      function displayValue(value: unknown): string {
+        const text = textValue(value);
+        return text ? text : "None recorded";
+      }
+
+      function displayList(value: unknown): string {
+        if (!Array.isArray(value) || value.length === 0) return "None recorded";
+        return value.map(displayValue).join(", ");
+      }
+
+      function renderFindingsTable(
+        container: HTMLDivElement,
+        title: string,
+        columns: string[],
+        rows: string[][],
+        emptyMessage: string,
+      ) {
+        const section = document.createElement("section");
+        section.className = "arp-findings-section";
+        const heading = document.createElement("h4");
+        heading.textContent = title;
+        section.append(heading);
+
+        if (rows.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "arp-empty-state";
+          empty.textContent = emptyMessage;
+          section.append(empty);
+          container.append(section);
+          return;
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "arp-table-wrapper";
+        const table = document.createElement("table");
+        table.className = "arp-table";
+        table.setAttribute("aria-label", title);
+        const head = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+        for (const column of columns) {
+          const cell = document.createElement("th");
+          cell.scope = "col";
+          cell.textContent = column;
+          headerRow.append(cell);
+        }
+        head.append(headerRow);
+        const body = document.createElement("tbody");
+        for (const row of rows) {
+          const tableRow = document.createElement("tr");
+          for (const value of row) {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            tableRow.append(cell);
+          }
+          body.append(tableRow);
+        }
+        table.append(head, body);
+        wrapper.append(table);
+        section.append(wrapper);
+        container.append(section);
+      }
+
+      function renderArpReport(container: HTMLDivElement, value: unknown) {
+        const arp = recordValue(value);
+        if (!arp) {
+          const empty = document.createElement("p");
+          empty.className = "arp-empty-state";
+          empty.textContent =
+            "Choose a capture and run the security scan to view ARP findings.";
+          container.append(empty);
+          return;
+        }
+
+        const verdict = recordValue(arp.verdict);
+        const status =
+          typeof verdict?.status === "string" ? verdict.status : "unknown";
+        const presentation: Record<string, { title: string; style: string }> = {
+          suspected_poisoning: {
+            title: "Potential ARP poisoning detected",
+            style: "suspected",
+          },
+          inconclusive: { title: "Inconclusive result", style: "inconclusive" },
+          no_conflict_observed: {
+            title: "No IP ownership conflict observed",
+            style: "clear",
+          },
+          no_arp_traffic: { title: "No ARP traffic in capture", style: "empty" },
+        };
+        const statusInfo = presentation[status] || {
+          title: "ARP scan result",
+          style: "inconclusive",
+        };
+
+        const banner = document.createElement("div");
+        banner.className = `verdict-banner verdict-banner--${statusInfo.style}`;
+        banner.setAttribute("role", "status");
+        const bannerTitle = document.createElement("h4");
+        bannerTitle.textContent = statusInfo.title;
+        const summary = document.createElement("p");
+        summary.className = "verdict-summary";
+        summary.textContent =
+          typeof verdict?.summary === "string"
+            ? verdict.summary
+            : "The scan did not provide a verdict summary.";
+        banner.append(bannerTitle, summary);
+
+        const caveat = document.createElement("p");
+        caveat.className = "heuristic-caveat";
+        caveat.textContent =
+          "Heuristic assessment only; these findings are not definitive proof of an attack.";
+        banner.append(caveat);
+        container.append(banner);
+
+        const scanSummary = document.createElement("p");
+        scanSummary.className = "arp-scan-summary";
+        scanSummary.textContent =
+          `${displayValue(arp.arp_frames)} ARP frames analyzed | ` +
+          `Alert frames: ${displayList(arp.frame_numbers)}`;
+        container.append(scanSummary);
+
+        if (typeof arp.suspected_attacker === "string") {
+          const attacker = document.createElement("section");
+          attacker.className = "suspected-attacker";
+          const heading = document.createElement("h4");
+          heading.textContent = "Suspected attacker";
+          const address = document.createElement("code");
+          address.textContent = arp.suspected_attacker;
+          attacker.append(heading, address);
+          container.append(attacker);
+        }
+
+        const spoofedRows = recordList(arp.spoofed_ips).map((item) => [
+          displayValue(item.ip),
+          displayList(item.owner_macs),
+          displayList(item.frame_numbers),
+        ]);
+        renderFindingsTable(
+          container,
+          "Spoofed IPs and owners",
+          ["IP address", "Observed owner MACs", "Frame numbers"],
+          spoofedRows,
+          "No spoofed IP ownership was identified.",
+        );
+
+        const conflictRows = recordList(arp.conflicting_macs).map((item) => [
+          displayValue(item.mac),
+          displayList(item.claimed_ips),
+        ]);
+        if (conflictRows.length > 0) {
+          renderFindingsTable(
+            container,
+            "Conflicting MAC candidates",
+            ["MAC address", "Claimed IPs"],
+            conflictRows,
+            "No conflicting MAC candidates.",
+          );
+        }
+
+        const targetRows = recordList(arp.targets).map((item) => [
+          displayValue(item.mac),
+          displayList(item.ips),
+          displayList(item.frame_numbers),
+        ]);
+        renderFindingsTable(
+          container,
+          "Targets",
+          ["Target MAC", "Observed IPs", "Frame numbers"],
+          targetRows,
+          "No target MACs were identified.",
+        );
+
+        const alertRows = recordList(arp.alerts).map((item) => [
+          displayValue(item.frame_number),
+          displayValue(item.message).replace(/^Frame \d+:\s*/, ""),
+          displayValue(item.sender_mac),
+          displayValue(item.receiver_mac),
+        ]);
+        renderFindingsTable(
+          container,
+          "Alerts",
+          ["Frame", "Alert", "Sent by", "Sent to"],
+          alertRows,
+          "No alert conditions were observed.",
+        );
+      }
+
+      function renderSecurityReport(report: Report | null) {
+        securityResults.replaceChildren();
+        const security = recordValue(report?.Security);
+        const dataLink = recordValue(security?.["Layer 2: Data Link"]);
+
+        for (const name of securityLayerNames) {
+          const section = document.createElement("section");
+          const heading = document.createElement("h2");
+          heading.textContent = name;
+          section.append(heading);
+          if (name === "Layer 2: Data Link") {
+            const scanHeading = document.createElement("h3");
+            scanHeading.textContent = "ARP Poisoning";
+            const arpReport = document.createElement("div");
+            arpReport.className = "arp-report";
+            renderArpReport(arpReport, dataLink?.["ARP Poisoning"]);
+            section.append(scanHeading, arpReport);
+          } else {
+            const comingSoon = document.createElement("p");
+            comingSoon.textContent = "Coming soon";
+            section.append(comingSoon);
+          }
+          securityResults.append(section);
+        }
+        securityReport = report
+          ? {
+              scanned_file: report.scanned_file,
+              Security: security,
+            }
+          : null;
+      }
+
+      async function analyzeCapture(
+        event: Event,
+        form: HTMLFormElement,
+        fileInput: HTMLInputElement,
+        button: HTMLButtonElement,
+        errorElement: HTMLParagraphElement,
+        downloads: HTMLElement,
+        endpoint: string,
+        onSuccess: (report: Report) => void,
+      ) {
+        event.preventDefault();
+        errorElement.textContent = "";
+        errorElement.hidden = true;
+        downloads.hidden = true;
+        const file = fileInput.files?.[0];
+        if (!file) {
+          errorElement.textContent = "Choose a capture file.";
+          errorElement.hidden = false;
+          return;
+        }
+        if (!/\.(pcap|pcapng)$/i.test(file.name)) {
+          errorElement.textContent = "Only .pcap and .pcapng files are accepted.";
+          errorElement.hidden = false;
+          return;
+        }
+        if (file.size > 100 * 1024 * 1024) {
+          errorElement.textContent = "The capture exceeds the 100 MB upload limit.";
+          errorElement.hidden = false;
+          return;
+        }
+
+        const data = new FormData(form);
+        button.disabled = true;
+        const initialButtonText = button.textContent;
+        button.textContent = "Analyzing...";
+
+        try {
+          const response = await fetch(endpoint, {
+            method: "POST",
+            body: data,
+          });
+          const body = await response.json();
+          if (!response.ok) {
+            throw new Error(
+              typeof body.detail === "string" ? body.detail : "Analysis failed",
+            );
+          }
+          onSuccess(body as Report);
+          downloads.hidden = false;
+        } catch (error) {
+          errorElement.textContent =
+            error instanceof Error
+              ? error.message
+              : "Failed to analyze capture.";
+          errorElement.hidden = false;
+        } finally {
+          button.disabled = false;
+          button.textContent = initialButtonText;
         }
       }
 
       function download(filename: string, content: string, type: string) {
-        // Create an ephemeral browser download, then release the object URL.
         const blob = new Blob([content], { type });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -201,107 +601,123 @@ import "../styles/global.css";
       }
 
       function reportStem(filename: string): string {
-        // Strip the capture extension and provide a stable report filename.
         const name = filename.replace(/\.pcapng?$/i, "");
         return `pcapRecon_${name || "report"}`;
       }
 
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        clearError();
-        // Validate locally for immediate feedback before sending a large file.
-        const file = fileInput.files?.[0];
-        if (!file) {
-          showError("Choose a capture file.");
-          return;
+      function textReport(report: Report, sectionNames: string[]): string {
+        const lines = [
+          `Scanned file: ${report.scanned_file || "report"}`,
+        ];
+        for (const name of sectionNames) {
+          lines.push("");
+          lines.push("=".repeat(60));
+          lines.push(name);
+          lines.push("=".repeat(60));
+          lines.push(textValue(report[name]));
         }
-        if (!/\.(pcap|pcapng)$/i.test(file.name)) {
-          showError("Only .pcap and .pcapng files are accepted.");
-          return;
-        }
-        if (file.size > 100 * 1024 * 1024) {
-          showError("The capture exceeds the 100 MB upload limit.");
-          return;
-        }
+        return lines.join("\n") + "\n";
+      }
 
-        const data = new FormData();
-        // The upload and optional HTTP port list are sent as multipart form data.
-        data.append("file", file);
-        data.append("http_ports", portsInput.value);
-        analyzeButton.disabled = true;
-        analyzeButton.textContent = "Analyzing...";
+      function selectedSections(
+        report: Report,
+        sectionNames: string[],
+      ): Record<string, unknown> {
+        const selected: Record<string, unknown> = {
+          scanned_file: report.scanned_file || "report",
+        };
+        for (const name of sectionNames) selected[name] = report[name];
+        return selected;
+      }
 
-        try {
-          // Fetch handles the same /analyze route in development and production.
-          const response = await fetch("/analyze", {
-            method: "POST",
-            body: data,
-          });
-          const body = await response.json();
-          if (!response.ok) {
-            throw new Error(
-              typeof body.detail === "string" ? body.detail : "Analysis failed",
-            );
-          }
-          currentReport = body as Report;
-          renderReport(currentReport);
-          downloads.hidden = false;
-        } catch (error) {
-          currentReport = null;
-          results.replaceChildren();
-          downloads.hidden = true;
-          showError(
-            error instanceof Error
-              ? error.message
-              : "Failed to analyze capture.",
-          );
-        } finally {
-          // Restore the submit control even after success or failure.
-          analyzeButton.disabled = false;
-          analyzeButton.textContent = "Analyze";
-        }
+      const osiFileInput = document.querySelector("#osi-capture") as HTMLInputElement;
+      const securityFileInput = document.querySelector(
+        "#security-capture",
+      ) as HTMLInputElement;
+      const osiError = document.querySelector("#osi-error") as HTMLParagraphElement;
+      const securityError = document.querySelector(
+        "#security-error",
+      ) as HTMLParagraphElement;
+
+      renderSecurityReport(null);
+
+      osiForm.addEventListener("submit", (event) => {
+        osiReport = null;
+        osiResults.replaceChildren();
+        void analyzeCapture(
+          event,
+          osiForm,
+          osiFileInput,
+          document.querySelector("#osi-analyze-button") as HTMLButtonElement,
+          osiError,
+          osiDownloads,
+          "/osi/analyze",
+          renderOsiReport,
+        );
+      });
+
+      securityForm.addEventListener("submit", (event) => {
+        renderSecurityReport(null);
+        void analyzeCapture(
+          event,
+          securityForm,
+          securityFileInput,
+          document.querySelector("#security-analyze-button") as HTMLButtonElement,
+          securityError,
+          securityDownloads,
+          "/security/analyze",
+          renderSecurityReport,
+        );
       });
 
       document
-        .querySelector("#download-json")
+        .querySelector("#osi-download-json")
         ?.addEventListener("click", () => {
-          if (!currentReport) return;
-          // Serialize the current API response as a formatted JSON download.
-          const filename = currentReport.scanned_file || "report";
+          if (!osiReport) return;
+          const filename = osiReport.scanned_file || "report";
           download(
             `${reportStem(filename)}.json`,
-            JSON.stringify(currentReport, null, 2),
+            JSON.stringify(selectedSections(osiReport, layerNames), null, 2),
             "application/json",
           );
         });
 
       document
-        .querySelector("#download-text")
+        .querySelector("#osi-download-text")
         ?.addEventListener("click", () => {
-          if (!currentReport) return;
-          // Mirror the server's OSI-layer text layout in the browser download.
-          const lines = [
-            `Scanned file: ${currentReport.scanned_file || "report"}`,
-          ];
-          for (const name of [
-            "L1 Physical",
-            "L2 Data Link",
-            "L3 Network",
-            "L4 Transport",
-            "L5 Session",
-            "L6 Presentation",
-            "L7 Application",
-          ]) {
-            lines.push("");
-            lines.push("=".repeat(60));
-            lines.push(name);
-            lines.push("=".repeat(60));
-            lines.push(textValue(currentReport[name]));
-          }
-          const filename = currentReport.scanned_file || "report";
+          if (!osiReport) return;
+          const filename = osiReport.scanned_file || "report";
           download(
             `${reportStem(filename)}.txt`,
-            lines.join("\n") + "\n",
+            textReport(osiReport, layerNames),
+            "text/plain",
+          );
+        });
+
+      document
+        .querySelector("#security-download-json")
+        ?.addEventListener("click", () => {
+          if (!securityReport) return;
+          const filename = securityReport.scanned_file || "report";
+          download(
+            `${reportStem(filename)}_security.json`,
+            JSON.stringify(
+              selectedSections(securityReport, ["Security"]),
+              null,
+              2,
+            ),
+            "application/json",
+          );
+        });
+
+      document
+        .querySelector("#security-download-text")
+        ?.addEventListener("click", () => {
+          if (!securityReport) return;
+          const filename = securityReport.scanned_file || "report";
+          download(
+            `${reportStem(filename)}_security.txt`,
+            textReport(securityReport, ["Security"]),
             "text/plain",
           );
         });

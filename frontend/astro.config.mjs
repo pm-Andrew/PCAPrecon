@@ -7,6 +7,8 @@ export default defineConfig({
     server: {
       proxy: {
         "/analyze": "http://127.0.0.1:8000",
+        "/osi/analyze": "http://127.0.0.1:8000",
+        "/security/analyze": "http://127.0.0.1:8000",
       },
     },
   },

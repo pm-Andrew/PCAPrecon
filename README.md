@@ -23,8 +23,13 @@ The command-line script works today.
 ### Install
 
 ```bash
-python3 -m pip install scapy
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install scapy
 ```
+
+Run the following commands from the repository root with this virtual
+environment active.
 
 ### Run
 
@@ -50,10 +55,13 @@ capture.pcapng  ->  pcapRecon_capture.txt
 
 ## Web App
 
-The local web app starts a browser page at `localhost`, where one capture can be uploaded and read by OSI layer.
+The local web app starts a browser page at `localhost`, where one capture can be uploaded and read in the **OSI Report** or **Security** tab.
 
-- Upload one `.pcap` or `.pcapng` file per run
-- Each OSI layer shows as its own section
+- Choose the OSI Report or Security tab before selecting a capture; each tab has its own file picker and Analyze action
+- The OSI Report tab preserves the existing seven-layer report
+- The Security tab groups scans by OSI layer; Layer 2 includes ARP poisoning detection and other layers are marked Coming soon
+- Each tab has independent text and JSON downloads; the Security tab runs its own ARP analysis
+- ARP findings are heuristic indicators, not definitive proof of an attack; review alerts and verify suspected owners against trusted network information
 - Download the report as `.txt` (`pcapRecon_[file scanned].txt`) or JSON
 - Temp files are deleted after analysis
 
@@ -65,17 +73,45 @@ The local web app starts a browser page at `localhost`, where one capture can be
 
 ### Run the Web App
 
+You need Python 3.10 or later and Node.js 22.23.4 or later (which includes npm).
+The commands below are for macOS/Linux. Run them from the repository root after
+cloning or downloading the project:
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python3 -m pip install -r requirements.txt
+python -m pip install -r requirements.txt
 cd frontend
-npm install
+npm ci
 cd ..
-python3 run.py
 ```
 
-The launcher builds the Astro frontend if needed, starts Uvicorn on port 8000, and opens the app in the browser.
+For development, start the backend and Astro frontend in two terminals. In
+Terminal 1, from the repository root:
+
+```bash
+source .venv/bin/activate
+python -m uvicorn backend.app:app --reload --host 127.0.0.1 --port 8000
+```
+
+In Terminal 2, from the repository root:
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open `http://127.0.0.1:4321` for the Astro page. It proxies analysis requests
+to the FastAPI backend on port 8000.
+
+On Windows PowerShell, create and activate the virtual environment with
+`py -m venv .venv` and `.\.venv\Scripts\Activate.ps1`; then use the same pip,
+Uvicorn, and npm commands above.
+
+To run the built app as a single process instead of using the development
+servers, run `python run.py` from the repository root with the virtual
+environment active. The launcher builds the Astro site if `frontend/dist` does
+not exist, then serves the app at `http://127.0.0.1:8000`.
 
 ### Layout
 
