@@ -4,15 +4,15 @@ A local tool that uses [Scapy](https://scapy.net/) to inspect a `.pcap` or `.pca
 
 ## What It Reports
 
-| Layer | Section | Contents |
-|---|---|---|
-| 1 | Physical | Capture link type, pcapng interface info |
-| 2 | Data Link | MAC addresses and vendors |
-| 3 | Network | IPv4 and IPv6 addresses |
-| 4 | Transport | TCP and UDP ports |
-| 5 | Session | TCP sessions |
-| 6 | Presentation | GZIP decompression, TLS detection |
-| 7 | Application | Decoded HTTP requests and responses |
+| Layer | Section      | Contents                                 |
+| ----- | ------------ | ---------------------------------------- |
+| 1     | Physical     | Capture link type, pcapng interface info |
+| 2     | Data Link    | MAC addresses and vendors                |
+| 3     | Network      | IPv4 and IPv6 addresses                  |
+| 4     | Transport    | TCP and UDP ports                        |
+| 5     | Session      | TCP sessions                             |
+| 6     | Presentation | GZIP decompression, TLS detection        |
+| 7     | Application  | Decoded HTTP requests and responses      |
 
 GZIP handling reassembles captured TCP payloads, including multi-packet and chunked responses, then decompresses gzip-encoded HTTP bodies.
 
@@ -91,3 +91,7 @@ See `PLAN.md` for the full plan.
 ## Security
 
 Capture files are untrusted input. Content from a capture is always displayed as plain text, never rendered as HTML.
+
+## Acknowledgements and Thanks
+
+AI was used to merge refactored Scapy Python scripts from CBAS 321 - Enterprise Networking Foundation taught by Tyler Much and created by [Qeeqbox](https://github.com/qeeqbox)
